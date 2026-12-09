@@ -8,6 +8,10 @@
 **/__pycache__/
 *.pyc
 
+# Observation-probe scratch: the locally patched vendor archive lives here and
+# is NEVER committed (it is ST code under SLA0055). See PROBE-OBSERVATION.md.
+/build-probe/
+
 # Host tests
 build-host/
 Tests/Host/build/

@@ -57,4 +57,44 @@ bool GapScanOpsBlueNRG::terminateGeneralDiscovery()
     return true;
 }
 
+#if BLE_OBSERVATION_PROBE
+bool GapScanOpsBlueNRG::startObservation(uint16_t intervalUnits,
+        uint16_t windowUnits)
+{
+    // Same own-address rule as general discovery (controller privacy: only a
+    // resolvable private address is accepted; public/random are rejected 0x42).
+    // Filter duplicates ON for the same reason as general discovery: repeat
+    // reports otherwise back the controller event queue up into
+    // aci_blue_events_lost. Filtering policy ACCEPT_ALL is the whole point.
+    mCore.lock();
+    const uint8_t status = aci_gap_start_observation_proc(intervalUnits,
+            windowUnits, BLE_OBS_SCAN_TYPE_PASSIVE, kOwnAddrType,
+            0x01 /* filter duplicates */, BLE_OBS_FILTER_POLICY_ACCEPT_ALL);
+    mCore.release();
+
+    // Log whatever the controller said. This one line is the probe's primary
+    // result: 0x00 = the coprocessor accepted 0xFCA2.
+    LOG_INFO("observation start status 0x%02X\n", status);
+    if (status != UNA_BLE_STATUS_SUCCESS) {
+        return false;
+    }
+    return true;
+}
+
+bool GapScanOpsBlueNRG::terminateObservation()
+{
+    mCore.lock();
+    const una_ble_status status =
+            una_ble_gap_terminate_gap_proc(UNA_BLE_GAP_OBSERVATION_PROC);
+    mCore.release();
+
+    if (status != UNA_BLE_STATUS_SUCCESS) {
+        LOG_WARNING("observation-terminate refused [0x%02X]\n", status);
+        return false;
+    }
+    return true;
+}
+#endif
+
+
 }  /* namespace Ble */

@@ -472,7 +472,21 @@ bool AccessoryCentral::beginScan()
     }
 
     mCore.lock();
+#if BLE_OBSERVATION_PROBE
+    // Probe build only (default OFF). An app scan session -- the beacon path --
+    // runs the GAP observation procedure (ACI 0xFCA2) instead of general
+    // discovery, because an AirTag's advertisement carries no Flags AD and
+    // general discovery never reports it.
+    //
+    // DELIBERATELY HERE, not at boot: this is reached only once an app asks for
+    // a scan session, so a hard fault in the vendor call takes down that session
+    // and the watch still boots and can be recovered. The call never runs during
+    // acquisition or a settings discovery scan, which keep general discovery.
+    const bool scanStarted = mBeacon ? mScanner.startObservation(this)
+                                     : mScanner.start(this);
+#else
     const bool scanStarted = mScanner.start(this);
+#endif
     mCore.release();
 
     if (!scanStarted) {
@@ -600,6 +614,17 @@ void AccessoryCentral::onScanMatch(const AccessoryScanner::Match &match)
         if (mpBeaconSink == nullptr) {
             return;
         }
+#if BLE_OBSERVATION_PROBE
+        // Probe build: a one-line kernel-side record of each sighting, so the
+        // owner can confirm the observation reports reach the host even without
+        // the app running. Includes the raw AD length -- an AirTag frame is a
+        // single 31-byte 0xFF structure with no Flags AD.
+        LOG_INFO("obs sighting %02X:%02X:%02X:%02X:%02X:%02X type %u rssi %d "
+                 "adv %u bytes\n",
+                addr[5], addr[4], addr[3], addr[2], addr[1], addr[0],
+                static_cast<unsigned>(addrType), rssi,
+                static_cast<unsigned>(match.advLen));
+#endif
         BeaconSighting s {};
         s.addrType = addrType;
         memcpy(s.addr, addr, sizeof(s.addr));
@@ -781,8 +806,23 @@ void AccessoryCentral::onLinkClosed(AccessoryLink &link,
 void AccessoryCentral::onGapProcComplete(uint8_t procedureCode, uint8_t status,
         const uint8_t *data, uint8_t len)
 {
-    (void)status; (void)data; (void)len;
-    if (procedureCode != UNA_BLE_GAP_GENERAL_DISCOVERY_PROC) {
+    bool discoveryComplete =
+            (procedureCode == UNA_BLE_GAP_GENERAL_DISCOVERY_PROC);
+#if BLE_OBSERVATION_PROBE
+    // Probe build only. Log every GAP procedure completion: the controller's
+    // own procedure code for observation is not certain (UM1865 says 0x80, some
+    // stacks use 0x07), and this line is how it gets established on the watch.
+    LOG_INFO("gap proc complete code 0x%02X status 0x%02X len %u\n",
+            procedureCode, status, static_cast<unsigned>(len));
+    if (procedureCode == UNA_BLE_GAP_OBSERVATION_PROC) {
+        discoveryComplete = true;
+    }
+#else
+    (void)status;
+    (void)len;
+#endif
+    (void)data;
+    if (!discoveryComplete) {
         return;
     }
     // The controller has ended the discovery procedure, so the scanner no longer

@@ -37,6 +37,12 @@ public:
             bool filterDuplicates) override;
     bool terminateGeneralDiscovery() override;
 
+#if BLE_OBSERVATION_PROBE
+    /// ACI 0xFCA2. Probe builds only (see ObservationProbe.hpp).
+    bool startObservation(uint16_t intervalUnits, uint16_t windowUnits) override;
+    bool terminateObservation() override;
+#endif
+
 private:
     CoreBlueNRG &mCore;
 };

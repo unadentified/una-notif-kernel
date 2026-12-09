@@ -59,6 +59,31 @@ bool AccessoryScanner::start(MatchCallback *cb)
     return true;
 }
 
+#if BLE_OBSERVATION_PROBE
+bool AccessoryScanner::startObservation(MatchCallback *cb)
+{
+    // Same single-owner and "something to report" guards as start().
+    if (mScanning) {
+        return false;
+    }
+    if (!mAcceptAll && mWantedCount == 0) {
+        return false;
+    }
+
+    if (!mOps.startObservation(kScanInterval, kScanWindow)) {
+        // The port logged the controller's status. Stay stopped so the
+        // caller's back-off/teardown sees a clean state, exactly as start().
+        return false;
+    }
+
+    mpCb = cb;
+    mScanning = true;
+    mObservation = true;
+    mPendingCount = 0;
+    return true;
+}
+#endif
+
 bool AccessoryScanner::stop()
 {
     if (!mScanning) {
@@ -82,6 +107,12 @@ bool AccessoryScanner::stop()
     // that never came would be silently lost at the end of every burst.
     flushPending(cb);
 
+#if BLE_OBSERVATION_PROBE
+    if (mObservation) {
+        mObservation = false;
+        return mOps.terminateObservation();
+    }
+#endif
     return mOps.terminateGeneralDiscovery();
 }
 

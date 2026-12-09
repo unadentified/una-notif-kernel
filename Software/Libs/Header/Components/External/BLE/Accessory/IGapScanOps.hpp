@@ -24,6 +24,8 @@
 
 #include <cstdint>
 
+#include "ObservationProbe.hpp"
+
 namespace Ble
 {
 
@@ -50,6 +52,25 @@ public:
      * @retval  'true' if the controller accepted the termination.
      */
     virtual bool terminateGeneralDiscovery() = 0;
+
+#if BLE_OBSERVATION_PROBE
+    /**
+     * @brief   Start the GAP observation procedure (ACI 0xFCA2) instead.
+     * @note    Probe builds only. Default returns false so a mock port that does
+     *          not implement it simply reports "not supported".
+     */
+    virtual bool startObservation(uint16_t intervalUnits, uint16_t windowUnits)
+    {
+        (void)intervalUnits; (void)windowUnits;
+        return false;
+    }
+
+    /**
+     * @brief   Terminate the running observation procedure.
+     */
+    virtual bool terminateObservation() { return false; }
+#endif
+
 
 protected:
     virtual ~IGapScanOps() = default;

@@ -136,6 +136,19 @@ public:
      */
     bool start(MatchCallback *cb);
 
+#if BLE_OBSERVATION_PROBE
+    /**
+     * @brief   Start a burst with the GAP observation procedure (ACI 0xFCA2)
+     *          instead of general discovery. Probe builds only.
+     * @note    Everything after the controller call is identical: reports flow
+     *          through onAdvReport() into the same match/callback path, so an
+     *          app scan session sees them with no extra plumbing.
+     * @retval  'false' if already scanning, nothing is wanted, or the controller
+     *          rejected the command (status is logged by the port).
+     */
+    bool startObservation(MatchCallback *cb);
+#endif
+
     /**
      * @brief   Stop the running scan. Safe to call when not scanning.
      * @retval  'true' if a scan was running and the controller accepted the stop.
@@ -188,6 +201,9 @@ public:
     void onDiscoveryComplete()
     {
         mScanning = false;
+#if BLE_OBSERVATION_PROBE
+        mObservation = false;
+#endif
         // Flush too: the controller ending the procedure by itself is still the
         // end of the burst, and held matches would otherwise be zeroed by the
         // next start() -- losing a device that only advertised in this burst.
@@ -231,6 +247,11 @@ private:
     bool mAwaitNames { false };
     bool mAcceptAll { false };
     bool mCaptureAdv { false };
+#if BLE_OBSERVATION_PROBE
+    /// The running burst is the observation procedure, not general discovery:
+    /// selects the terminate command in stop().
+    bool mObservation { false };
+#endif
 
     uint16_t mWanted[kMaxWantedUuids] {};
     uint8_t  mWantedCount { 0 };
