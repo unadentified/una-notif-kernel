@@ -87,14 +87,22 @@ never with title or message.
 
 ## Storage and migration
 
-`WatchSettings` version 3 adds `phone.rules` (the struct above) and keeps
-`phone.notifications`. Reading a version-2 blob initialises `rules` with an empty table,
-`defaultPolicy = Allow`, quiet disabled — i.e. exactly today's behaviour. Writing version 3
-keeps the old keys so a phone app that sends the old JSON is still understood; unknown keys in
-the incoming JSON are ignored (current parser behaviour).
+**The rules do not live in `settings.json`.** That file belongs to the phone: the app writes it
+over the file transfer service and the watch only reloads it (`Backend.cpp:2543-2555`). Any save
+from a phone that does not know a key drops it, so a rule table stored in `WatchSettings` would
+be wiped by the next routine settings write — silently, and exactly when the wearer is away from
+their phone being annoyed by notifications. `Settings::Manager::parse` also starts from defaults,
+not from the current values, which makes the loss complete rather than partial.
 
-The phone can still push settings as JSON (`phone.notifications`, plus the new keys once the app
-learns them). Nothing in this feature depends on that.
+So: `WatchSettings` keeps `phone.notifications` unchanged, and gains only a `bool` for quiet
+hours opt-in if the phone is to be allowed to toggle that much. The table and the quiet window
+live in their own file in the data partition (`notification-rules.json` / `.bin`), written only
+by the watch. The phone may later read and write it through its own file-transfer path, which is
+an additive change on the phone side and none on this one.
+
+Parsing is total and defensive: an absent or corrupt file yields the default table (everything
+allowed, quiet off) and one log line — the watch must never fail to show notifications because a
+policy file is bad.
 
 ## UI
 
@@ -121,7 +129,9 @@ Host tests (`Tests/Host/kernel`, CMake target as for `ParserANCS_test`):
 - default policy for an unknown app
 - quiet window that crosses midnight; day mask; boundaries at start and end minute
 - eviction order: untouched Allow entries first, user decisions never evicted; full-table refusal
-- settings round-trip at version 3, and migration from a version-2 blob leaves behaviour unchanged
+- rules-file round-trip; a corrupt file yields the default table and does not throw
+- the phone-owned case: after a phone-written `settings.json` is loaded, the rules file is
+  untouched
 - Backend gate: fed a fake clock and a PhoneNotification, `allow()` matches the rule table
 - removal of a blocked id is a no-op and does not disturb the list
 
