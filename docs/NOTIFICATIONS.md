@@ -150,3 +150,8 @@ Host tests (`Tests/Host/kernel`, CMake target as for `ParserANCS_test`):
 
 Replies and actions, deferred delivery, per-category rules, and the AccessoryNotifications
 framework (needs the iOS app and is EU-only).
+
+Also out, by decision: session-scoped muting on behalf of an app ("quiet while a workout runs").
+It would need an app-facing capability the SDK declares but does not implement, and a fork-only
+API is unusable by apps shipped for stock firmware. If it is ever wanted, it is its own line of
+work with its own case, not a rider on this one.
